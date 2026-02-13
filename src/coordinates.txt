@@ -1,0 +1,18 @@
+let coords = {};
+      // Decrease/Increase x value to move Labels left and right
+      // Decrease/Increase Y value to move labels Up and Down
+      if (templateType === "carton") {
+        // Outer Carton (100x100mm)
+        coords = {
+          batch: { x: 98, y: 201 },
+          packed: { x: 101, y: 181 },
+          useBy: { x: 76, y: 163.5 },
+        };
+      } else {
+        // Individual Unit (75x75mm) - Max height is approx 212 points
+        coords = {
+          batch: { x: 55, y: 143 },
+          packed: { x: 56, y: 128 },
+          useBy: { x: 42, y: 113.5 },
+        };
+      }
