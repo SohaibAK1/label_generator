@@ -5,12 +5,8 @@ import fontkit from "@pdf-lib/fontkit";
 const LabelGenerator = () => {
   const [templateType, setTemplateType] = useState("carton");
   const [fontFamily, setFontFamily] = useState("Brotherton");
-  const [isEditMode, setIsEditMode] = useState(false); // Toggle between Operator/Editor
+  const [isEditMode, setIsEditMode] = useState(false);
 
-  // --- THE NEW BRAIN: DYNAMIC FIELDS CONFIGURATION ---
-  // We store ALL fields (Static and Dynamic) here.
-  // "isDynamic": true means the Operator sees an input for it.
-  // "val": The text to print (or the default value).
   const [templates, setTemplates] = useState({
     carton: [
       {
@@ -40,8 +36,6 @@ const LabelGenerator = () => {
         size: 15,
         isDynamic: true,
       },
-      // Example of a Static Field you might add later:
-      // { id: 4, label: "MRP", val: "Rs. 250", x: 50, y: 50, size: 12, isDynamic: false }
     ],
     unit: [
       {
@@ -105,7 +99,6 @@ const LabelGenerator = () => {
 
   const [pdfUrl, setPdfUrl] = useState(null);
 
-  // --- LOCAL STORAGE: Save Templates so edits aren't lost on refresh ---
   useEffect(() => {
     const savedTemplates = localStorage.getItem("labelTemplates");
     if (savedTemplates) {
@@ -117,7 +110,6 @@ const LabelGenerator = () => {
     localStorage.setItem("labelTemplates", JSON.stringify(templates));
   }, [templates]);
 
-  // Handle Input Changes (Operator Mode)
   const handleValueChange = (id, newValue) => {
     setTemplates((prev) => {
       const newFields = prev[templateType].map((field) =>
@@ -127,7 +119,6 @@ const LabelGenerator = () => {
     });
   };
 
-  // Handle Configuration Changes (Editor Mode)
   const handleConfigChange = (id, key, newValue) => {
     setTemplates((prev) => {
       const newFields = prev[templateType].map((field) =>
@@ -137,7 +128,6 @@ const LabelGenerator = () => {
     });
   };
 
-  // Add a new Field
   const addNewField = () => {
     const newField = {
       id: Date.now(),
@@ -146,7 +136,7 @@ const LabelGenerator = () => {
       x: 50,
       y: 50,
       size: 10,
-      isDynamic: false, // Default to static
+      isDynamic: false,
     };
     setTemplates((prev) => ({
       ...prev,
@@ -154,9 +144,8 @@ const LabelGenerator = () => {
     }));
   };
 
-  // Delete a Field
   const deleteField = (id) => {
-    if (confirm("Delete this field?")) {
+    if (window.confirm("Delete this field?")) {
       setTemplates((prev) => ({
         ...prev,
         [templateType]: prev[templateType].filter((f) => f.id !== id),
@@ -166,44 +155,37 @@ const LabelGenerator = () => {
 
   const generatePDFBytes = async () => {
     try {
-      let fileName = "";
-      if (templateType === "carton") fileName = "carton_template.pdf";
-      else if (templateType === "unit") fileName = "unit_template.pdf";
-      else if (templateType === "custom") fileName = "custom_template.pdf";
+      let fileName = `${templateType}_template.pdf`;
       const existingPdfBytes = await fetch(`/${fileName}`).then((res) =>
         res.arrayBuffer(),
       );
-
       const pdfDoc = await PDFDocument.load(existingPdfBytes);
       pdfDoc.registerFontkit(fontkit);
-
       const pages = pdfDoc.getPages();
       const firstPage = pages[0];
 
       let font;
       if (fontFamily === "Brotherton") {
         try {
-          const fontBytes = await fetch("/brotherton.ttf").then((res) => {
-            if (!res.ok) throw new Error("Font not found");
-            return res.arrayBuffer();
-          });
+          const fontBytes = await fetch("/brotherton.ttf").then((res) =>
+            res.arrayBuffer(),
+          );
           font = await pdfDoc.embedFont(fontBytes);
         } catch (e) {
-          console.warn("Brotherton missing, using Helvetica");
           font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
         }
       } else {
-        let fontEmbed;
-        if (fontFamily === "Courier") fontEmbed = StandardFonts.CourierBold;
-        else if (fontFamily === "Times")
-          fontEmbed = StandardFonts.TimesRomanBold;
-        else fontEmbed = StandardFonts.HelveticaBold;
+        const fontEmbed =
+          fontFamily === "Courier"
+            ? StandardFonts.CourierBold
+            : fontFamily === "Times"
+              ? StandardFonts.TimesRomanBold
+              : StandardFonts.HelveticaBold;
         font = await pdfDoc.embedFont(fontEmbed);
       }
 
-      // --- LOOP THROUGH ALL FIELDS AND DRAW THEM ---
       templates[templateType].forEach((field) => {
-        if (!field.val) return; // Skip empty
+        if (!field.val) return;
         firstPage.drawText(field.val, {
           x: parseFloat(field.x),
           y: parseFloat(field.y),
@@ -254,6 +236,7 @@ const LabelGenerator = () => {
         justifyContent: "center",
         alignItems: "center",
         fontFamily: "Segoe UI, sans-serif",
+        colorScheme: "light", // FIX 1: Forces light mode for entire app
       }}
     >
       <div
@@ -294,9 +277,7 @@ const LabelGenerator = () => {
               </span>
             </div>
           </div>
-
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            {/* EDIT MODE TOGGLE */}
             <label
               style={{
                 fontSize: "12px",
@@ -316,7 +297,6 @@ const LabelGenerator = () => {
               />
               EDIT TEMPLATE MODE
             </label>
-
             <button
               onClick={downloadPDF}
               style={{
@@ -334,9 +314,8 @@ const LabelGenerator = () => {
           </div>
         </div>
 
-        {/* --- MAIN CONTENT SPLIT --- */}
+        {/* --- MAIN CONTENT --- */}
         <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-          {/* LEFT: CONTROLS */}
           <div
             style={{
               width: isEditMode ? "450px" : "350px",
@@ -346,7 +325,6 @@ const LabelGenerator = () => {
               padding: "20px",
             }}
           >
-            {/* GLOBAL DROPDOWNS */}
             <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
               <div style={{ flex: 1 }}>
                 <label
@@ -368,6 +346,8 @@ const LabelGenerator = () => {
                     padding: "8px",
                     borderRadius: "4px",
                     border: "1px solid #ced4da",
+                    backgroundColor: "#fff",
+                    color: "#333",
                   }}
                 >
                   <option value="carton">Outer Carton (2.25kg)</option>
@@ -395,6 +375,8 @@ const LabelGenerator = () => {
                     padding: "8px",
                     borderRadius: "4px",
                     border: "1px solid #ced4da",
+                    backgroundColor: "#fff",
+                    color: "#333",
                   }}
                 >
                   <option value="Brotherton">Brotherton</option>
@@ -412,14 +394,11 @@ const LabelGenerator = () => {
               }}
             />
 
-            {/* --- FIELDS LIST --- */}
             <div
               style={{ display: "flex", flexDirection: "column", gap: "15px" }}
             >
               {templates[templateType].map((field) => {
-                // If in Operator mode, only show Dynamic fields
                 if (!isEditMode && !field.isDynamic) return null;
-
                 return (
                   <div
                     key={field.id}
@@ -430,10 +409,8 @@ const LabelGenerator = () => {
                       border: isEditMode
                         ? "1px dashed #3498db"
                         : "1px solid #e9ecef",
-                      boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
                     }}
                   >
-                    {/* Header of the Field Card */}
                     <div
                       style={{
                         display: "flex",
@@ -458,6 +435,8 @@ const LabelGenerator = () => {
                             borderBottom: "1px solid #ccc",
                             width: "120px",
                             fontSize: "12px",
+                            backgroundColor: "transparent",
+                            color: "#333",
                           }}
                         />
                       ) : (
@@ -466,13 +445,11 @@ const LabelGenerator = () => {
                             fontSize: "11px",
                             fontWeight: "bold",
                             color: "#7f8c8d",
-                            textTransform: "uppercase",
                           }}
                         >
                           {field.label}
                         </label>
                       )}
-
                       {isEditMode && (
                         <button
                           onClick={() => deleteField(field.id)}
@@ -488,15 +465,13 @@ const LabelGenerator = () => {
                         </button>
                       )}
                     </div>
-
-                    {/* The Main Input Value */}
+                    {/* FIX 2: Fixed input backgrounds and text colors */}
                     <input
                       type="text"
                       value={field.val}
                       onChange={(e) =>
                         handleValueChange(field.id, e.target.value)
                       }
-                      placeholder={isEditMode ? "Default Value" : ""}
                       style={{
                         width: "100%",
                         padding: "8px",
@@ -504,11 +479,10 @@ const LabelGenerator = () => {
                         borderRadius: "4px",
                         fontWeight: "600",
                         color: "#333",
-                        boxSizing: "border-box",
+                        backgroundColor: "#ffffff", // Explicit white
+                        colorScheme: "light", // Prevents inversion
                       }}
                     />
-
-                    {/* EDITOR CONTROLS (Only visible in Edit Mode) */}
                     {isEditMode && (
                       <div
                         style={{
@@ -518,69 +492,37 @@ const LabelGenerator = () => {
                           gap: "5px",
                         }}
                       >
-                        <div>
-                          <label style={{ fontSize: "9px", color: "#aaa" }}>
-                            Pos X
-                          </label>
-                          <input
-                            type="number"
-                            value={field.x}
-                            onChange={(e) =>
-                              handleConfigChange(
-                                field.id,
-                                "x",
-                                parseFloat(e.target.value),
-                              )
-                            }
-                            style={{
-                              width: "100%",
-                              padding: "4px",
-                              border: "1px solid #eee",
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ fontSize: "9px", color: "#aaa" }}>
-                            Pos Y
-                          </label>
-                          <input
-                            type="number"
-                            value={field.y}
-                            onChange={(e) =>
-                              handleConfigChange(
-                                field.id,
-                                "y",
-                                parseFloat(e.target.value),
-                              )
-                            }
-                            style={{
-                              width: "100%",
-                              padding: "4px",
-                              border: "1px solid #eee",
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ fontSize: "9px", color: "#aaa" }}>
-                            Size
-                          </label>
-                          <input
-                            type="number"
-                            value={field.size}
-                            onChange={(e) =>
-                              handleConfigChange(
-                                field.id,
-                                "size",
-                                parseFloat(e.target.value),
-                              )
-                            }
-                            style={{
-                              width: "100%",
-                              padding: "4px",
-                              border: "1px solid #eee",
-                            }}
-                          />
-                        </div>
+                        {["x", "y", "size"].map((key) => (
+                          <div key={key}>
+                            <label
+                              style={{
+                                fontSize: "9px",
+                                color: "#aaa",
+                                textTransform: "capitalize",
+                              }}
+                            >
+                              {key}
+                            </label>
+                            <input
+                              type="number"
+                              value={field[key]}
+                              onChange={(e) =>
+                                handleConfigChange(
+                                  field.id,
+                                  key,
+                                  parseFloat(e.target.value),
+                                )
+                              }
+                              style={{
+                                width: "100%",
+                                padding: "4px",
+                                border: "1px solid #eee",
+                                backgroundColor: "#fff",
+                                color: "#333",
+                              }}
+                            />
+                          </div>
+                        ))}
                         <div
                           style={{ gridColumn: "1 / span 3", marginTop: "5px" }}
                         >
@@ -591,6 +533,7 @@ const LabelGenerator = () => {
                               alignItems: "center",
                               gap: "5px",
                               cursor: "pointer",
+                              color: "#333",
                             }}
                           >
                             <input
@@ -612,8 +555,6 @@ const LabelGenerator = () => {
                   </div>
                 );
               })}
-
-              {/* Add Button */}
               {isEditMode && (
                 <button
                   onClick={addNewField}
@@ -634,7 +575,7 @@ const LabelGenerator = () => {
             </div>
           </div>
 
-          {/* RIGHT: PREVIEW */}
+          {/* PREVIEW */}
           <div
             style={{
               flex: 1,
@@ -646,7 +587,13 @@ const LabelGenerator = () => {
             {pdfUrl ? (
               <iframe
                 src={`${pdfUrl}#view=FitV&toolbar=0&navpanes=0&scrollbar=0`}
-                style={{ width: "100%", height: "100%", border: "none" }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  border: "none",
+                  backgroundColor: "white", // FIX 3: Background for iframe
+                  colorScheme: "light",
+                }}
                 title="Preview"
               />
             ) : (
